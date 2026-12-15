@@ -136,7 +136,7 @@
   <p class="lede">A strip of paper (9 squares Monday to Wednesday, 11 Thursday to Sunday) with a letter on <b>both sides</b>. Tap a crease to <b>fold</b> it: the shorter end flips over onto the rest, showing its back letters. The letters on top read left to right. <b>Fold the strip into words.</b></p>
 
   <div class="panel">
-    <div class="stat"><span>Words</span><b id="words">0</b></div>
+    <div class="stat"><span>Points</span><b id="words">0</b></div>
     <div class="stat"><span>Longest</span><b id="longest">?</b></div>
     <div class="stat"><span>Streak</span><b id="streak">0</b></div>
   </div>
@@ -165,7 +165,7 @@
       <li>Every square of the strip has a letter on the front and a different one on the back. The small letter in the corner is what's on the underside: for a stack, that's the back of the bottom square, which is what comes up on top if you fold that stack over.</li>
       <li>To see what a fold will spell before you make it, hover over its crease, or press and hold it on a phone. Let go to cancel.</li>
       <li>Tap a dashed crease to fold there. The shorter end flips over onto the longer end, so its letters turn upside down in order and show their backs.</li>
-      <li>Only the top layer counts. Read it left to right. If it spells a word of 3 or more letters, you score it.</li>
+      <li>Only the top layer counts. Read it left to right. If it spells a word of 3 or more letters, you score it: <b>one point for every letter past two</b>, so a 3-letter word is 1 point, a 5-letter word 3, an 8-letter word 6.</li>
       <li>Each different word scores once. Found words stay found.</li>
       <li>Every fold is listed under Folds, named by the two squares it bends between. Tap one to unfold just that fold; the folds after it are redone if they still fit. Undo removes the last fold, Unfold flattens the strip.</li>
       <li>Every puzzle has a longest word to hunt for. Find it for the badge.</li>
@@ -226,6 +226,7 @@
     const dropped = folds.length - kept.length; G.folds = kept; G.st = st; G.last = ''; paint(false);
     if(dropped) $('verdict').textContent = dropped === 1 ? 'One later fold no longer fit and was undone too.' : `${dropped} later folds no longer fit and were undone too.`; }
   function unfoldAt(i){ const f = G.folds.slice(); f.splice(i, 1); apply(f, 1); }
+  const pts = w => w.length - 2;   // points depend only on the word, so the same words always give the same score
   const readingOf = st => st.map(s => { const [c,u] = top(s); return u ? G.P.f[c] : G.P.b[c]; }).join('');
   const reading = () => readingOf(G.st);
 
@@ -248,14 +249,14 @@
     if(fresh){ G.found.push(r); if(G.key) store.set(G.key, { idx:G.idx, found:G.found }); bumpStreak(); }
     $('reads').classList.toggle('hit', isW);
     $('verdict').className = 'verdict' + (fresh ? ' new' : isW ? ' old' : '');
-    $('verdict').textContent = fresh ? (r.length === G.longest ? `${r.toUpperCase()}: the longest word!` : `+1  ${r.toUpperCase()}`) : isW ? 'Already found' : n === G.P.f.length ? 'Tap a crease to fold' : '';
+    $('verdict').textContent = fresh ? (r.length === G.longest ? `${r.toUpperCase()}: the longest word! +${pts(r)}` : `+${pts(r)}  ${r.toUpperCase()}`) : isW ? 'Already found' : n === G.P.f.length ? 'Tap a crease to fold' : '';
     G.last = r;
-    const total = G.P.w.length, k = G.found.length, ranks = [['Getting started',0],['Good',.12],['Solid',.25],['Great',.4],['Amazing',.55],['Genius',.7]].map(([t,f]) => [t, Math.max(f ? 1 : 0, Math.round(f*total))]);
+    const total = G.P.w.reduce((a,w) => a + pts(w), 0), k = G.found.reduce((a,w) => a + pts(w), 0), ranks = [['Getting started',0],['Good',.12],['Solid',.25],['Great',.4],['Amazing',.55],['Genius',.7]].map(([t,f]) => [t, Math.max(f ? 1 : 0, Math.round(f*total))]);
     let cur = 0; ranks.forEach((x,i) => { if(k >= x[1]) cur = i; });
     $('rank').textContent = k === total ? 'Perfect fold' : ranks[cur][0];
     $('dots').innerHTML = ranks.map((x,i) => `<i class="${i < cur ? 'on' : i === cur ? 'cur' : ''}" title="${x[0]}: ${x[1]}"></i>`).join('');
     $('next').textContent = cur < ranks.length-1 ? `${ranks[cur+1][1] - k} to ${ranks[cur+1][0]}` : `${k} of ${total}`;
-    $('words').textContent = k; const gotLong = G.found.some(w => w.length === G.longest);
+    $('words').textContent = k; $('words').title = `${G.found.length} words`; const gotLong = G.found.some(w => w.length === G.longest);
     $('longest').textContent = gotLong ? '✓ ' + G.longest : G.longest + ' letters';
     $('list').innerHTML = k ? G.found.slice().sort((a,b) => b.length - a.length || a.localeCompare(b)).map(w => `<li class="${w.length === G.longest ? 'long' : ''}">${w}</li>`).join('') : '<em>Fold the strip to find words.</em>';
     $('undo').disabled = !G.folds.length; $('share').hidden = !k;
@@ -298,7 +299,7 @@
   $('mode').addEventListener('click', e => { const b = e.target.closest('button'); if(!b) return;
     [...$('mode').children].forEach(x => x.classList.toggle('on', x === b)); b.dataset.v === 'daily' ? startDaily() : startPractice(); });
   $('share').onclick = async () => { const gotLong = G.found.some(w => w.length === G.longest);
-    const text = `Fold ${G.mode === 'daily' ? '#'+today() : 'practice'}\n${G.found.length}/${G.P.w.length} words${gotLong ? ' · found the longest' : ''}\n` + '🟨'.repeat(Math.min(G.found.length, 20));
+    const text = `Fold ${G.mode === 'daily' ? '#'+today() : 'practice'}\n${G.found.reduce((a,w) => a + pts(w), 0)} points · ${G.found.length} words${gotLong ? ' · found the longest' : ''}\n` + '🟨'.repeat(Math.min(G.found.length, 20));
     try{ await navigator.clipboard.writeText(text); $('verdict').textContent = 'Result copied.'; }catch(_){ $('verdict').textContent = 'Copying is blocked here. Take a screenshot to share.'; } };
   window.addEventListener('resize', () => paint(true));
   startDaily();
